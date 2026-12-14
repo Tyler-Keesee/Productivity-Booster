@@ -1,0 +1,22 @@
+name: Generate candidate Electron lockfile
+on:
+  pull_request:
+  push:
+    branches: [security/electron-45-runtime]
+permissions:
+  contents: read
+jobs:
+  lock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --package-lock-only --ignore-scripts --save-dev --save-exact electron@45.7.0
+      - name: Output candidate lockfile for review
+        run: |
+          echo LOCKFILE_BEGIN
+          cat package-lock.json
+          echo LOCKFILE_END

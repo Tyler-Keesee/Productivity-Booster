@@ -1,4 +1,4 @@
-name: Desktop widget basic checks
+name: Desktop widget clone and runtime checks
 on:
   pull_request:
   push:
@@ -17,3 +17,11 @@ jobs:
       - run: node --check main-electron.js
       - run: node --check main.js
       - run: node -e "const fs=require('node:fs'); if(!fs.existsSync('index.html')) process.exit(1)"
+
+      - name: Install locked Electron dependencies
+        if: runner.os == 'Windows'
+        run: npm ci
+      - name: Run isolated Electron widget smoke test
+        if: runner.os == 'Windows'
+        timeout-minutes: 5
+        run: npm exec -- electron tests/electron-smoke.cjs

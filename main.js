@@ -27,86 +27,6 @@ function updateQuote() {
     const randomQuote = quotes[Math.floor(Math.random() * quotes.length)];
     document.getElementById('quote').textContent = randomQuote;
 }
-  // Advanced System Performance Monitor
-  class SystemMonitor {
-      constructor() {
-          this.cpuElement = document.getElementById('cpu');
-          this.memoryElement = document.getElementById('memory');
-          this.storageElement = document.getElementById('disk');
-      }
-
-      async getCPUUsage() {
-          // Use performance.now() for more accurate CPU measurement
-          const startTime = performance.now();
-          const startCycles = await this.getCPUCycles();
-        
-          await new Promise(r => setTimeout(r, 500)); // Longer sampling period
-        
-          const endTime = performance.now();
-          const endCycles = await this.getCPUCycles();
-        
-          const usage = ((endCycles - startCycles) / (endTime - startTime)) * 100;
-          return {
-              usage: Math.min(usage, 100).toFixed(1),
-              cores: navigator.hardwareConcurrency
-          };
-      }
-
-      async getCPUCycles() {
-          return new Promise(resolve => {
-              const work = () => {
-                  const start = performance.now();
-                  while (performance.now() - start < 5) {} // More intensive measurement
-                  resolve(performance.now());
-              };
-              requestIdleCallback(work);
-          });
-      }
-
-      async getMemoryInfo() {
-          if (performance && performance.memory) {
-              const totalRAM = navigator.deviceMemory * 1024 * 1024 * 1024;
-              const usedRAM = performance.memory.usedJSHeapSize;
-            
-              return {
-                  used: (usedRAM / (1024 * 1024 * 1024)).toFixed(2),
-                  total: (totalRAM / (1024 * 1024 * 1024)).toFixed(2)
-              };
-          }
-          return null;
-      }
-
-      async getStorageInfo() {
-          if (navigator.storage && navigator.storage.estimate) {
-              const {quota, usage} = await navigator.storage.estimate();
-              return {
-                  used: (usage / (1024 * 1024 * 1024)).toFixed(2),
-                  total: (quota / (1024 * 1024 * 1024)).toFixed(2)
-              };
-          }
-          return null;
-      }
-
-      async updateStats() {
-          const cpuInfo = await this.getCPUUsage();
-          const memInfo = await this.getMemoryInfo();
-          const storageInfo = await this.getStorageInfo();
-
-          if (cpuInfo) this.cpuElement.textContent = `${cpuInfo.usage}% (${cpuInfo.cores} cores)`;
-          if (memInfo) this.memoryElement.textContent = `${memInfo.used}GB / ${memInfo.total}GB`;
-          if (storageInfo) this.storageElement.textContent = `${storageInfo.used}GB / ${storageInfo.total}GB`;
-      }
-
-      start() {
-          this.updateStats();
-          setInterval(() => this.updateStats(), 1000);
-      }
-  }
-
-  // Initialize and start monitoring
-  const systemMonitor = new SystemMonitor();
-  systemMonitor.start();
-
 // Dev Focus Zone Functionality
 class DevFocusZone {
     constructor() {
@@ -142,9 +62,8 @@ class DevFocusZone {
         if (this.timeLeft > 0) {
             this.timeLeft--;
             this.updateTimerDisplay();
-        } else {
-            this.completeSession();
         }
+        if (this.timeLeft === 0) this.completeSession();
     }
 
     updateTimerDisplay() {
@@ -202,14 +121,25 @@ function addTask() {
 
 function renderTasks() {
     const taskList = document.getElementById('taskList');
-    taskList.innerHTML = tasks.map(task => `
-        <div class="task">
-            <input type="checkbox" ${task.completed ? 'checked' : ''} 
-                   onclick="toggleTask(${task.id})">
-            <span style="margin-left: 8px; ${task.completed ? 'text-decoration: line-through' : ''}">${task.text}</span>
-            <button onclick="deleteTask(${task.id})" class="delete-btn">Delete</button>
-        </div>
-    `).join('');
+    taskList.replaceChildren();
+    for (const task of tasks) {
+        const row = document.createElement('div');
+        row.className = 'task';
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = Boolean(task.completed);
+        checkbox.addEventListener('change', () => toggleTask(task.id));
+        const text = document.createElement('span');
+        text.style.marginLeft = '8px';
+        if (task.completed) text.style.textDecoration = 'line-through';
+        text.textContent = task.text;
+        const button = document.createElement('button');
+        button.className = 'delete-btn';
+        button.textContent = 'Delete';
+        button.addEventListener('click', () => deleteTask(task.id));
+        row.append(checkbox, text, button);
+        taskList.append(row);
+    }
 }
 
 function toggleTask(id) {
@@ -229,6 +159,7 @@ function deleteTask(id) {
 // Notes functionality with Word-like font size control
 let notes = JSON.parse(localStorage.getItem('notes') || '[]');
 let currentFontSize = localStorage.getItem('notepadFontSize') || '16';
+let editingNoteId = null;
 
 function initializeNotepad() {
     const notepad = document.getElementById('notepad');
@@ -270,33 +201,54 @@ function createNote() {
     const noteText = notepad.value.trim();
     if (noteText) {
         const note = {
-            id: Date.now(),
+            id: editingNoteId ?? Date.now(),
             text: noteText,
             date: new Date().toLocaleString(),
             fontSize: currentFontSize
         };
-        notes.unshift(note);
+        if (editingNoteId !== null) {
+            notes = notes.map(item => item.id === editingNoteId ? note : item);
+        } else {
+            notes.unshift(note);
+        }
+        editingNoteId = null;
         localStorage.setItem('notes', JSON.stringify(notes));
         notepad.value = '';
+        saveNote();
         renderNotes();
     }
 }
 
 function renderNotes() {
     const savedNotes = document.getElementById('savedNotes');
-    savedNotes.innerHTML = notes.map(note => `
-        <div class="saved-note">
-            <div class="note-header">
-                <span>${note.date}</span>
-                <span>Font Size: ${note.fontSize}</span>
-            </div>
-            <div style="white-space: pre-wrap; font-size: ${note.fontSize}px;">${note.text}</div>
-            <div class="note-actions">
-                <button onclick="editNote(${note.id})" class="edit-btn">Edit</button>
-                <button onclick="deleteNote(${note.id})" class="delete-btn">Delete</button>
-            </div>
-        </div>
-    `).join('');
+    savedNotes.replaceChildren();
+    for (const note of notes) {
+        const row = document.createElement('div');
+        row.className = 'saved-note';
+        const header = document.createElement('div');
+        header.className = 'note-header';
+        const date = document.createElement('span');
+        date.textContent = note.date;
+        const size = document.createElement('span');
+        const fontSize = fontSizes.includes(Number(note.fontSize)) ? Number(note.fontSize) : 16;
+        size.textContent = 'Font Size: ' + fontSize;
+        header.append(date, size);
+        const body = document.createElement('div');
+        body.style.whiteSpace = 'pre-wrap';
+        body.style.fontSize = fontSize + 'px';
+        body.textContent = note.text;
+        const actions = document.createElement('div');
+        actions.className = 'note-actions';
+        for (const [label, action] of [['Edit', editNote], ['Delete', deleteNote]]) {
+            const button = document.createElement('button');
+            button.className = label.toLowerCase() + '-btn';
+            button.textContent = label;
+            button.addEventListener('click', () => action(note.id));
+            actions.append(button);
+        }
+        row.append(header, body, actions);
+        savedNotes.append(row);
+    }
 }
 
 function editNote(id) {
@@ -307,19 +259,23 @@ function editNote(id) {
         currentFontSize = note.fontSize;
         notepad.style.fontSize = `${currentFontSize}px`;
         document.getElementById('fontSizeSelect').value = currentFontSize;
-        deleteNote(id);
+        editingNoteId = id;
+        saveNote();
         notepad.focus();
     }
 }
 
 function deleteNote(id) {
+    if (editingNoteId === id) editingNoteId = null;
     notes = notes.filter(note => note.id !== id);
     localStorage.setItem('notes', JSON.stringify(notes));
     renderNotes();
 }
 
 function clearNoteForm() {
+    editingNoteId = null;
     document.getElementById('notepad').value = '';
+    saveNote();
 }
 
 function saveNote() {
@@ -333,8 +289,6 @@ window.onload = () => {
     setInterval(updateQuote, 30000); // Quotes update every 30 seconds
     updateClock();
     updateQuote();
-    updateSystemStats(); // Initial stats update
-    setInterval(updateSystemStats, 10000); // Update stats every 10 seconds
     renderTasks();
     renderNotes();
     initializeNotepad();
